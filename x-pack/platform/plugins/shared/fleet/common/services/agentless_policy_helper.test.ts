@@ -633,6 +633,179 @@ describe('agentless_policy_helper', () => {
         isInputAllowedForDeploymentMode(input, 'default', systemPackageInfoWithDeploymentModes)
       ).toBe(true);
     });
+
+    it('should allow aws-s3 input in agentless mode when lexicographical_ordering is enabled in input vars', () => {
+      const packageInfoWithoutDeploymentModes = {
+        name: 'test-package',
+        version: '1.0.0',
+        owner: { github: 'elastic' },
+        policy_templates: [
+          {
+            name: 'template1',
+            title: 'Template 1',
+            description: '',
+            inputs: [{ type: 'aws-s3' }],
+          },
+        ] as RegistryPolicyTemplate[],
+      } as any;
+
+      const inputWithLexicoEnabled = {
+        type: 'aws-s3',
+        policy_template: 'template1',
+        vars: {
+          lexicographical_ordering: { value: true },
+        },
+        streams: [],
+      };
+
+      const inputWithLexicoDisabled = {
+        type: 'aws-s3',
+        policy_template: 'template1',
+        vars: {
+          lexicographical_ordering: { value: false },
+        },
+        streams: [],
+      };
+
+      const inputWithoutLexico = {
+        type: 'aws-s3',
+        policy_template: 'template1',
+        streams: [],
+      };
+
+      // aws-s3 with lexicographical_ordering enabled should be allowed in agentless
+      expect(
+        isInputAllowedForDeploymentMode(
+          inputWithLexicoEnabled,
+          'agentless',
+          packageInfoWithoutDeploymentModes
+        )
+      ).toBe(true);
+
+      // aws-s3 without lexicographical_ordering or with it disabled should not be allowed in agentless
+      expect(
+        isInputAllowedForDeploymentMode(
+          inputWithLexicoDisabled,
+          'agentless',
+          packageInfoWithoutDeploymentModes
+        )
+      ).toBe(false);
+      expect(
+        isInputAllowedForDeploymentMode(
+          inputWithoutLexico,
+          'agentless',
+          packageInfoWithoutDeploymentModes
+        )
+      ).toBe(false);
+
+      // All should be allowed in default mode
+      expect(
+        isInputAllowedForDeploymentMode(
+          inputWithLexicoEnabled,
+          'default',
+          packageInfoWithoutDeploymentModes
+        )
+      ).toBe(true);
+      expect(
+        isInputAllowedForDeploymentMode(
+          inputWithLexicoDisabled,
+          'default',
+          packageInfoWithoutDeploymentModes
+        )
+      ).toBe(true);
+    });
+
+    it('should allow aws-s3 input in agentless mode when lexicographical_ordering is enabled in stream vars', () => {
+      const packageInfoWithoutDeploymentModes = {
+        name: 'test-package',
+        version: '1.0.0',
+        owner: { github: 'elastic' },
+        policy_templates: [
+          {
+            name: 'template1',
+            title: 'Template 1',
+            description: '',
+            inputs: [{ type: 'aws-s3' }],
+          },
+        ] as RegistryPolicyTemplate[],
+      } as any;
+
+      const inputWithLexicoEnabledInStream = {
+        type: 'aws-s3',
+        policy_template: 'template1',
+        streams: [
+          {
+            enabled: true,
+            data_stream: { dataset: 'test', type: 'logs' },
+            vars: {
+              lexicographical_ordering: { value: true },
+            },
+          },
+        ],
+      };
+
+      const inputWithLexicoDisabledInStream = {
+        type: 'aws-s3',
+        policy_template: 'template1',
+        streams: [
+          {
+            enabled: true,
+            data_stream: { dataset: 'test', type: 'logs' },
+            vars: {
+              lexicographical_ordering: { value: false },
+            },
+          },
+        ],
+      };
+
+      const inputWithMultipleStreamsOneLexicoEnabled = {
+        type: 'aws-s3',
+        policy_template: 'template1',
+        streams: [
+          {
+            enabled: true,
+            data_stream: { dataset: 'test1', type: 'logs' },
+            vars: {
+              lexicographical_ordering: { value: false },
+            },
+          },
+          {
+            enabled: true,
+            data_stream: { dataset: 'test2', type: 'logs' },
+            vars: {
+              lexicographical_ordering: { value: true },
+            },
+          },
+        ],
+      };
+
+      // aws-s3 with lexicographical_ordering enabled in stream should be allowed in agentless
+      expect(
+        isInputAllowedForDeploymentMode(
+          inputWithLexicoEnabledInStream,
+          'agentless',
+          packageInfoWithoutDeploymentModes
+        )
+      ).toBe(true);
+
+      // aws-s3 with lexicographical_ordering disabled in stream should not be allowed in agentless
+      expect(
+        isInputAllowedForDeploymentMode(
+          inputWithLexicoDisabledInStream,
+          'agentless',
+          packageInfoWithoutDeploymentModes
+        )
+      ).toBe(false);
+
+      // aws-s3 with at least one stream having lexicographical_ordering enabled should be allowed
+      expect(
+        isInputAllowedForDeploymentMode(
+          inputWithMultipleStreamsOneLexicoEnabled,
+          'agentless',
+          packageInfoWithoutDeploymentModes
+        )
+      ).toBe(true);
+    });
   });
 
   describe('validateDeploymentModesForInputs', () => {

@@ -40,7 +40,7 @@ export const AGENTLESS_API_ERROR_CODES = {
   FLEET_UNREACHABLE: 'FLEET_UNREACHABLE',
 };
 
-// Input types to disable for agentless integrations
+// Input types that are always disabled for agentless integrations
 export const AGENTLESS_DISABLED_INPUTS = [
   'tcp',
   'udp',
@@ -51,8 +51,11 @@ export const AGENTLESS_DISABLED_INPUTS = [
   'gcp-pubsub',
   'azure-eventhub',
   'logfile',
-  'aws-s3',
   'streaming',
   'gcs',
   'azure-blob-storage',
 ];
+
+// Input types that are conditionally allowed in agentless based on specific configurations
+// These inputs are disabled by default but can be enabled when certain conditions are met
+export const AGENTLESS_PARTIALLY_DISABLED_INPUTS = ['aws-s3'];

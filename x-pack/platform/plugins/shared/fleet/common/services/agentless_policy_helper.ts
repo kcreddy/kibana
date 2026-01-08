@@ -7,6 +7,7 @@
 
 import {
   AGENTLESS_DISABLED_INPUTS,
+  AGENTLESS_PARTIALLY_DISABLED_INPUTS,
   AGENTLESS_GLOBAL_TAG_NAME_DIVISION,
   AGENTLESS_GLOBAL_TAG_NAME_TEAM,
   AGENTLESS_GLOBAL_TAG_NAME_ORGANIZATION,
@@ -98,12 +99,52 @@ export const isOnlyAgentlessPolicyTemplate = (policyTemplate: RegistryPolicyTemp
   );
 };
 
+/**
+ * Check if a partially disabled input is allowed in agentless mode based on its configuration.
+ * Partially disabled inputs are those in AGENTLESS_PARTIALLY_DISABLED_INPUTS that can be
+ * conditionally enabled when specific configuration requirements are met.
+ *
+ * @returns true if the input meets the conditions to be allowed, false otherwise
+ */
+function isPartiallyDisabledInputAllowedInAgentless(
+  input: Pick<NewPackagePolicyInput, 'type'> & Partial<Pick<NewPackagePolicyInput, 'vars' | 'streams'>>
+): boolean {
+  switch (input.type) {
+    case 'aws-s3':
+      // aws-s3 is allowed in agentless when lexicographical_ordering is enabled
+      return hasLexicographicalOrderingEnabled(input);
+    default:
+      return false;
+  }
+}
+
+/**
+ * Check if lexicographical_ordering is enabled in input vars or any stream vars.
+ * This is used to conditionally allow aws-s3 input in agentless mode.
+ */
+function hasLexicographicalOrderingEnabled(
+  input: Partial<Pick<NewPackagePolicyInput, 'vars' | 'streams'>>
+): boolean {
+  // Check input-level vars
+  if (input.vars?.lexicographical_ordering?.value === true) {
+    return true;
+  }
+
+  // Check stream-level vars
+  if (input.streams) {
+    return input.streams.some((stream) => stream.vars?.lexicographical_ordering?.value === true);
+  }
+
+  return false;
+}
+
 /*
  * Check if an input is allowed for a specific deployment mode based on its deployment_modes property.
  * If deployment_modes is not present, check against the input type blocklist instead.
  */
 export function isInputAllowedForDeploymentMode(
-  input: Pick<NewPackagePolicyInput, 'type' | 'policy_template'>,
+  input: Pick<NewPackagePolicyInput, 'type' | 'policy_template'> &
+    Partial<Pick<NewPackagePolicyInput, 'vars' | 'streams'>>,
   deploymentMode: 'default' | 'agentless',
   packageInfo?: PackageInfo
 ): boolean {
@@ -135,10 +176,20 @@ export function isInputAllowedForDeploymentMode(
   }
 
   // For backward compatibility, if deployment_modes is not specified:
-  // - For agentless mode, check the blocklist
+  // - For agentless mode, check against blocklists
   // - For default mode, allow all inputs
   if (deploymentMode === 'agentless') {
-    return !AGENTLESS_DISABLED_INPUTS.includes(input.type);
+    // Check if input is in the always-disabled list
+    if (AGENTLESS_DISABLED_INPUTS.includes(input.type)) {
+      return false;
+    }
+
+    // Check if input is in the partially disabled list and evaluate its conditions
+    if (AGENTLESS_PARTIALLY_DISABLED_INPUTS.includes(input.type)) {
+      return isPartiallyDisabledInputAllowedInAgentless(input);
+    }
+
+    return true;
   }
 
   return true; // Allow all inputs for default mode when deployment_modes is not specified
